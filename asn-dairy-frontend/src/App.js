@@ -8,6 +8,8 @@ import Register from "./pages/auth/Register";
 import HomePage from "./pages/auth/HomePage";
 import CustomerDashboard from "./dashboard/CustomerDashboard";
 import AdminDashboard from "./dashboard/AdminDashboard";
+import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
 
 // ✅ Role-based protected routes
 function AdminRoute({ children }) {
@@ -31,6 +33,8 @@ function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+//        <Route path="/reset-password/:uidb64/:token" element={<ResetPasswordPage />} />
 
           {/* ✅ Protected dashboards */}
           <Route

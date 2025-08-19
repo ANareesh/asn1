@@ -3,14 +3,18 @@ from rest_framework.response import Response
 from rest_framework import status, permissions
 from django.contrib.auth import get_user_model, authenticate
 from rest_framework_simplejwt.tokens import RefreshToken
-from .serializers import RegisterSerializer
-from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework.response import Response
-from rest_framework import status, permissions
-from rest_framework.views import APIView
+from rest_framework.exceptions import ValidationError
+
+from .serializers import (
+    RegisterSerializer,
+    ForgotPasswordSerializer,
+    ResetPasswordSerializer,
+)
 
 User = get_user_model()
 
+
+# ✅ Register
 class RegisterView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -29,7 +33,7 @@ class RegisterView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-
+# ✅ Login
 class LoginView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -44,7 +48,6 @@ class LoginView(APIView):
             )
 
         user = authenticate(username=username, password=password)
-
         if user is None:
             return Response(
                 {"error": "Invalid credentials"},
@@ -53,12 +56,8 @@ class LoginView(APIView):
 
         refresh = RefreshToken.for_user(user)
 
-        # 👇 Role-based message
         role = getattr(user, "role", "user")
-        if role == "admin":
-            message = "Admin logged in successfully"
-        else:
-            message = f"{role.capitalize()} logged in successfully"
+        message = "Admin logged in successfully" if role == "admin" else f"{role.capitalize()} logged in successfully"
 
         return Response(
             {
@@ -66,36 +65,61 @@ class LoginView(APIView):
                 "access": str(refresh.access_token),
                 "username": user.username,
                 "role": role,
-                "message": message,   # 👈 added
+                "message": message,
             },
             status=status.HTTP_200_OK,
         )
 
 
-# ✅ Logout View
+# ✅ Logout
 class LogoutView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
+        refresh_token = request.data.get("refresh")
+        if not refresh_token:
+            return Response(
+                {"error": "Refresh token is required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         try:
-            refresh_token = request.data.get("refresh")
-            if not refresh_token:
-                return Response(
-                    {"error": "Refresh token is required"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            
             token = RefreshToken(refresh_token)
             token.blacklist()
 
-            # 👇 Role-based message
             role = getattr(request.user, "role", "user")
-            if role == "admin":
-                message = "Admin logged out successfully"
-            else:
-                message = f"{role.capitalize()} logged out successfully"
+            message = "Admin logged out successfully" if role == "admin" else f"{role.capitalize()} logged out successfully"
 
             return Response({"message": message}, status=status.HTTP_200_OK)
 
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ✅ Forgot Password
+class ForgotPasswordView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = ForgotPasswordSerializer(data=request.data)
+        if serializer.is_valid():
+            result = serializer.save()
+            return Response(result, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ✅ Reset Password
+class ResetPasswordView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, uidb64, token):
+        serializer = ResetPasswordSerializer(data=request.data)
+        if serializer.is_valid():
+            try:
+                result = serializer.save(uidb64, token)
+                return Response(result, status=status.HTTP_200_OK)
+            except ValidationError as e:
+                return Response(
+                    e.detail if hasattr(e, "detail") else {"error": str(e)},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

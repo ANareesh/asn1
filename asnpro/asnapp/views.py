@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from .serializers import (
     RegisterSerializer,
     ForgotPasswordSerializer,
-    ResetPasswordSerializer,
+    ResetPasswordSerializer,get_tokens_for_user
 )
 
 User = get_user_model()
@@ -33,7 +33,43 @@ class RegisterView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-# ✅ Login
+# # ✅ Login
+# class LoginView(APIView):
+#     permission_classes = [permissions.AllowAny]
+
+#     def post(self, request):
+#         username = request.data.get("username")
+#         password = request.data.get("password")
+
+#         if not username or not password:
+#             return Response(
+#                 {"error": "Username and password are required"},
+#                 status=status.HTTP_400_BAD_REQUEST,
+#             )
+
+#         user = authenticate(username=username, password=password)
+#         if user is None:
+#             return Response(
+#                 {"error": "Invalid credentials"},
+#                 status=status.HTTP_401_UNAUTHORIZED,
+#             )
+
+#         refresh = RefreshToken.for_user(user)
+
+#         role = getattr(user, "role", "user")
+#         message = "Admin logged in successfully" if role == "admin" else f"{role.capitalize()} logged in successfully"
+
+#         return Response(
+#             {
+#                 "refresh": str(refresh),
+#                 "access": str(refresh.access_token),
+#                 "username": user.username,
+#                 "role": role,
+#                 "message": message,
+#             },
+#             status=status.HTTP_200_OK,
+#         )
+
 class LoginView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -54,22 +90,21 @@ class LoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        refresh = RefreshToken.for_user(user)
+        # ✅ use helper function instead of inline RefreshToken
+        tokens = get_tokens_for_user(user)
+        role = "admin" if user.is_superuser else user.role
 
-        role = getattr(user, "role", "user")
-        message = "Admin logged in successfully" if role == "admin" else f"{role.capitalize()} logged in successfully"
 
         return Response(
             {
-                "refresh": str(refresh),
-                "access": str(refresh.access_token),
+                "refresh": tokens["refresh"],
+                "access": tokens["access"],
                 "username": user.username,
                 "role": role,
-                "message": message,
+                "message": f"{user.role.capitalize()} logged in successfully",
             },
             status=status.HTTP_200_OK,
         )
-
 
 # ✅ Logout
 class LogoutView(APIView):
